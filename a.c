@@ -1,0 +1,5 @@
+
+voidmain()
+{
+printf("hello..");
+}
