@@ -1,0 +1,4116 @@
+# Which raw sheets to read, and how
+
+# dq checks - no of tabs, dtypes, cnames
+
+# template_monitoring:
+#   enabled: true
+#   mode: auto_accept     # options: strict | warn | auto_accept
+#   path: ./logs/template_tracking.json
+#   report_path: ./logs/template_report.jsondimt_time
+#   run_dir: ./logs/runs/
+
+process_transform_data:
+  module_class_name: job_framework.process.Transform_data
+  region: 'china'
+    
+  sources:
+ 
+
+    - name: MACRO ECONOMICS
+      reader: workbook
+      path: "s3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/main/macro_indicators/China data.xlsx"
+      target_table: fact_macro
+      transformers:
+        - name: transformers.dim_extractors.transform_macro_multiple_sheets_v2
+          args:
+            sheet_names: ['GDP and CPI','total guests in hotels','gas prices','NEW Quarterly & Annual repeat']
+            geo_key: 1
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: ['geo_key', 'indicator_name', 'indicator_code','units', 'scale', 'measurement', 'calendar_year', 'time_period', 'value','source_details','additional_source_details','contact_email']
+            mode: keep    
+        - name: transformers.spend_sheets.check_nulls
+        - name: transformers.spend_sheets.add_indicator_level_metrics
+          args:
+            target_indicator: 'SP.POP.1564.TOT'        
+      
+    - name: Country Revenue Ratio
+      reader: csv
+      path: "s3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/main/China_Transient_RoomRev_Ratio.csv"
+      target_table: fact_transient_rev_ratio
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.check_dtypes
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: ['Unnamed: 0', 'China_Transient_Rev_Ratio']
+            mode: drop
+              
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              wk_start: week_start
+              
+        - name: transformers.spend_sheets.get_week_start
+          args:
+            date_col: week_start
+            as_string: false              
+              
+        - name: transformers.spend_sheets.print_cols          
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              us_rev_ratio: 0.00
+              china_rev_ratio: 0.73
+              
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_transient_rev_ratio
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: BNSA
+      reader: csv
+      path: 
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM BNSA Backfill 10.30.23 to 6.30.24.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM BNSA Backfill 10.31.22 to 10.29.23.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM BNSA BH24 7.1.24 to 12.29.24.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM BNSA 2.17.25 to 3.31.25.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM BNSA 12.30.24 to 2.16.25.csv'
+      target_table: fact_global_ota_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Weekly Date (Starting Monday): week_index_str
+              Daily Date: date
+              Hotel ID: inn_code
+              Account Type: account_type
+              Clicks: clicks
+              Cost: cost_usd
+              Bookings: bookings
+              Revenue: revenue_usd
+              Campaign Type: campaign_type
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              date: datetime64[ns]
+                
+        - name: transformers.spend_sheets.get_week_start
+          args:
+            date_col: date
+            as_string: false
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              sub_channel_name: Booking_NW_Sponsored_Ads
+              channel_name: Global OTA
+          
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: ETA
+      reader: csv
+      path: 
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM ETA Backfill 12.27.21 to 7.30.23.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM ETA Backfill 7.31.23 to 6.30.24.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM ETA BH24 combined 7.1.24 to 12.29.24.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM ETA 12.30.24 to 2.16.25.csv'
+        - 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/nonmedia/auxillary/MMM ETA 2.17.25 to 3.31.25.csv'
+      target_table: fact_global_ota_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Weekly Date (Starting Monday): week_index_str
+              Daily Date: date 
+              Hotel ID: inn_code
+              Account Type: account_type
+              Clicks: clicks
+              Cost: cost_usd
+              Bookings: bookings
+              Revenue: revenue_usd
+              Campaign Type: campaign_type
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              date: datetime64[ns]
+                
+        - name: transformers.spend_sheets.get_week_start
+          args:
+            date_col: date
+            as_string: false
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              sub_channel_name: Expedia_Travel_Ads
+              channel_name: Global OTA
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Meituan OTA 23-25
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Meituan OTA 23-25
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Impressions: impressions
+              Cost(USD): cost_usd
+              Clicks: clicks
+              Revenue(USD): revenue_usd
+              Reservation: reservations
+              Room_Nights: room_nights
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+          
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              channel_name: Meituan
+                
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              revenue_usd: 0
+              room_nights: 0
+              clicks: 0
+              cost_usd: 0
+              impressions: 0
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              cost_usd:
+                "Supplementary": 0
+                "-": 0
+              impressions:
+                "Supplementary": 0
+                "-": 0
+              clicks:
+                "Supplementary": 0
+                "-": 0
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "meituan_min_year = calendar_year.min()"
+              - "meituan_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying Meituan raw date boundaries"
+            inspect_cols: ['meituan_min_year', 'meituan_max_year']
+          
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Performace Raw Data (2023-2025)
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Performance Marketing New
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              MnthName:
+                1: "January"
+                2: "February"
+                3: "March"
+                4: "April"
+                5: "May"
+                6: "June"
+                7: "July"
+                8: "August"
+                9: "September"
+                10: "October"
+                11: "November"
+                12: "December"
+        
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Impressions: impressions
+              Cost （USD): cost_usd
+              Visits: visits
+              Revenue: revenue_usd
+              Reservations: reservations
+              Room Nights: room_nights
+              BkDate: bk_date
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              channel_name: Performance Marketing              
+          
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              visits: 0
+              impressions: 0
+              room_nights: 0
+              revenue_usd: 0
+              reservations: 0
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "performance_rd_min_year = calendar_year.min()"
+              - "performance_rd_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['performance_rd_min_year', 'performance_rd_max_year']
+              
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: Fliggy travelads 23-25
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Fliggy Travel Ads 23-25
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Cost （USD): cost_usd
+              Visits: visits
+              Revenue (USD): revenue_usd
+              Reservations: reservations
+              Room Nights: room_nights
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel  
+              channel_name: Ecommerce Media
+              campaign_name: Fliggy travelads 23-25
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "fliggy_travelads_min_year = calendar_year.min()"
+              - "fliggy_travelads_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['fliggy_travelads_min_year', 'fliggy_travelads_max_year']                
+                
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: Douyin Media Promotion 24
+      reader: excel
+      #path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Douyin Media Promotion 24
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Cost （USD): cost_usd
+              GMV (USD): gmv_usd
+              ROAS: roas
+              Impression: impressions
+              Visitor: visits
+              Click: clicks
+              # "View\n(Video + Livestreaming)": views
+              View: views
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              Channel Period: channel_period
+              WeekIndex: week_index
+
+        # Drop the descriptive subheader row if it appears in the data:
+        - name: transformers.spend_sheets.filter_data
+          args:
+            views: "!= '(Video + Livestreaming)'"
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_usd
+              - gmv_usd
+              - impressions
+              - visits
+              - clicks
+              - views
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: middle_funnel 
+              channel_name: Douyin Media Promo
+              campaign_name: Douyin Media Promotion 24
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_gmv_usd: gmv_usd
+              avg_weekly_impressions: impressions
+              avg_weekly_visits: visits
+              avg_weekly_clicks: clicks
+              avg_weekly_views: views
+              week_index_y: week_index
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64    
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Douyin_Media_Promotion_min_year = calendar_year.min()"
+              - "Douyin_Media_Promotion_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Douyin_Media_Promotion_min_year', 'Douyin_Media_Promotion_max_year']
+
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: B&E Raw Data
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: B&E Raw Data 2023
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64 
+
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Campaign Year: campaign_year
+              Budget Year: calendar_year
+              "Campaign Type\n(UP/Middle)": funnel_type
+              "Campaign Type\n(Budget)": campaign_type
+              Campaign Phase: campaign_phase
+              Channel Type: channel_type
+              Channel: sub_channel_name
+              "Net Media Cost\n(RMB)": cost_lc
+              "Net Media Cost\n(USD)": cost_usd
+              "Act Impression": impressions
+              "Act Clicks\n(Exclude Engage)": clicks
+              Channel Period: channel_period
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              cost_usd:
+                "Supplementary": 0
+                "-": 0
+              cost_lc:
+                "Supplementary": 0
+                "-": 0
+              impressions:
+                "Supplementary": 0
+                "-": 0
+              clicks:
+                "Supplementary": 0
+                "-": 0
+              funnel_type:
+                "Middle Funnel": middle_funnel
+                "Up Funnel": upper_funnel
+
+        - name: transformers.spend_sheets.fill_channel_period_from_weekindex
+          args:
+            period_col: channel_period
+            week_index_col: week_index
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "channel_period = channel_period.astype(str).str.strip()"
+              - "channel_period = channel_period.str.replace('//', '/', regex=False)"
+              - "channel_period = channel_period.str.replace('.', '/', regex=False)"
+              - "channel_period = channel_period.where(channel_period.str.contains('-', na=False), channel_period + ' - ' + channel_period)"
+              - "_p1 = channel_period.str.split('-', expand=True)[0].str.strip()"
+              - "_p2 = channel_period.str.split('-', expand=True)[1].str.strip()"
+              - "_d1 = pd.to_datetime(_p1, format='mixed', errors='coerce')"
+              - "_d2 = pd.to_datetime(_p2, format='mixed', errors='coerce')"
+              - "channel_period = np.where(_d1 > _d2, _p2 + ' - ' + _p1, _p1 + ' - ' + _p2)"
+              - "cost_lc = pd.to_numeric(cost_lc.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "cost_usd = pd.to_numeric(cost_usd.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "impressions = pd.to_numeric(impressions.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "clicks = pd.to_numeric(clicks.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+              channel_period: string  
+              cost_lc: float
+              cost_usd: float
+              impressions: float
+              clicks: float
+
+        - name: transformers.spend_sheets.check_nulls
+
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_lc
+              - cost_usd
+              - impressions
+              - clicks
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              campaign_name: B&E 
+              channel_name: Brand_and_Enterprise_Marketing
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index_y: int64 
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_impressions: impressions
+              avg_weekly_clicks: clicks
+              week_index_y: week_index
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "BE_min_year = calendar_year.min()"
+              - "BE_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['BE_min_year', 'BE_max_year']
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+    
+    # - name: B&E Raw Data
+    #   reader: excel
+    #   # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+    #   path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+    #   sheet_name: B&E Raw Data 2023
+    #   target_table: fact_spend
+    #   transformers:
+    #     - name: transformers.spend_sheets.print_cols
+    #     - name: transformers.spend_sheets.convert_dtypes
+    #       args:
+    #         mapping:
+    #           WeekIndex: int64 
+    
+    #     - name: transformers.spend_sheets.map_columns
+    #       args:
+    #         mappings:
+    #           Campaign Year: campaign_year
+    #           Budget Year: calendar_year
+    #           "Campaign Type\n(UP/Middle)": funnel_type
+    #           "Campaign Type\n(Budget)": campaign_type
+    #           Campaign Phase: campaign_phase
+    #           Channel Type: channel_type
+    #           Channel: sub_channel_name
+    #           "Net Media Cost\n(RMB)": cost_lc
+    #           "Net Media Cost\n(USD)": cost_usd
+    #           "Act Impression": impressions
+    #           "Act Clicks\n(Exclude Engage)": clicks
+    #           Channel Period: channel_period
+    #           WeekIndex: week_index
+    #     - name: transformers.spend_sheets.convert_dtypes
+    #       args:
+    #         mapping:
+    #           week_index: int64  
+          
+    #     - name: transformers.spend_sheets.check_nulls
+    
+    #     - name: transformers.spend_sheets.replace_column_values
+    #       args:
+    #         mappings:
+    #           cost_usd:
+    #             "Supplementary": 0
+    #             "-": 0
+    #           cost_lc:
+    #             "Supplementary": 0
+    #             "-": 0
+    #           clicks:
+    #             "Supplementary": 0
+    #             "-": 0
+    #           funnel_type:
+    #             "Middle Funnel": middle_funnel
+    #             "Up Funnel": upper_funnel                                
+    
+    #     - name: transformers.spend_sheets.fill_nulls
+    #       args:
+    #         kvpair:
+    #           clicks: 0
+    #           impressions: 0
+
+    #     - name: transformers.spend_sheets.fill_channel_period_from_weekindex
+    #       args:
+    #         period_col: channel_period
+    #         week_index_col: week_index
+
+    #     - name: transformers.spend_sheets.evaluate_expressions
+    #       args:
+    #         expressions:
+    #           - "channel_period = channel_period.astype(str).str.strip()"
+    #           - "channel_period = channel_period.str.replace('//', '/', regex=False)"
+    #           - "channel_period = channel_period.str.replace('.', '/', regex=False)"
+    #           - "channel_period = channel_period.where(channel_period.str.contains('-', na=False), channel_period + ' - ' + channel_period)"
+    #           - "cost_lc = pd.to_numeric(cost_lc.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+    #           - "cost_usd = pd.to_numeric(cost_usd.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+    #           - "impressions = pd.to_numeric(impressions.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+    #           - "clicks = pd.to_numeric(clicks.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+        
+    #     - name: transformers.spend_sheets.convert_dtypes
+    #       args:
+    #         mapping:
+    #           week_index_col: int64
+    #           channel_period: string  
+    #           cost_lc: float
+    #           cost_usd: float
+    #           impressions: float
+    #           clicks: float
+    
+    #     - name: transformers.spend_sheets.check_nulls
+    
+    #     - name: transformers.spend_sheets.convert_dtypes
+    #       args:
+    #         mapping:
+    #           cost_lc: float
+    
+    #     - name: transformers.spend_sheets.adjust_weekindex
+    #       args:
+    #         channel_period_col: channel_period 
+    #         avg_metrics:
+    #           - cost_lc
+    #           - cost_usd
+    #           - impressions
+    #           - clicks
+    
+    #     - name: transformers.spend_sheets.add_columns
+    #       args:
+    #         kvpair:
+    #           campaign_name: B&E 
+    #           channel_name: Brand_and_Enterprise_Marketing
+    #     - name: transformers.spend_sheets.convert_dtypes
+    #       args:
+    #         mapping:
+    #           week_index_y: int64 
+    
+    #     - name: transformers.spend_sheets.map_columns_replace
+    #       args:
+    #         drop: True
+    #         mapping:
+    #           avg_weekly_cost_lc: cost_lc
+    #           avg_weekly_cost_usd: cost_usd
+    #           avg_weekly_impressions: impressions
+    #           avg_weekly_clicks: clicks
+    #           week_index_y: week_index
+
+    #     - name: transformers.spend_sheets.evaluate_expressions
+    #       args:
+    #         expressions:
+    #           - "calendar_year = calendar_year.astype(int)"
+                
+    #     - name: transformers.spend_sheets.filter_data
+    #       args:
+    #         calendar_year: "<= 2024"
+              
+    #     - name: transformers.spend_sheets.evaluate_expressions
+    #       args:
+    #         expressions:
+    #           - "BE_min_year = calendar_year.min()"
+    #           - "BE_max_year = calendar_year.max()"
+
+    #     - name: transformers.spend_sheets.print_cols
+    #       args:
+    #         reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+    #         inspect_cols: ['BE_min_year', 'BE_max_year']
+
+    #     - name: transformers.spend_sheets.convert_dtypes
+    #       args:
+    #         mapping:
+    #           week_index: int64  
+    
+    - name: Affiliate 2024
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/auxillary/Affiliate/Affiliate.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Affiliate
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Publisher ID: publisher_id
+              Publisher Name: publisher_name
+              Inncode: inn_code
+              Sales: revenue_usd
+              Total Commission: cost_usd
+              Original Click Date: click_date
+              Booking Date: bk_date
+              Process Date: process_date
+              Property Brand: brand
+              Campaign_Year: calendar_year
+          
+        - name: transformers.spend_sheets.get_week_start
+          args:
+            date_col: process_date
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["week_start", "calendar_year"]
+            values: ["inn_code", "revenue_usd" ,"cost_usd","week_index"]
+            aggfunc:
+              revenue_usd: sum
+              inn_code: count
+              cost_usd: sum
+              week_index: first
+            
+        - name: transformers.spend_sheets.check_nulls
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+              calendar_year: int64
+              week_start: 'datetime64[ns]'
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"              
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              channel_name: Affiliate
+              sub_channel_name: Affiliate
+              campaign_name: Affiliate
+              campaign_type: "N/A"
+              campaign_phase: "N/A"
+              channel_type: "N/A"
+
+    - name: Affiliate Q1 2025
+      reader: csv
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/auxillary/Affiliate/China-MMM-Q1-2025.csv'
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Publisher ID: publisher_id
+              Publisher Name: publisher_name
+              Inncode: inn_code
+              Sales: revenue_usd
+              Total Commission: cost_usd
+              Original Click Date: click_date
+              Booking Date: bk_date
+              Process Date: process_date
+              Property Brand: brand
+        
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              calendar_year: 2025              
+          
+        - name: transformers.spend_sheets.get_week_start
+          args:
+            date_col: process_date
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["week_start", "calendar_year"]
+            values: ["inn_code", "revenue_usd" ,"cost_usd","week_index"]
+            aggfunc:
+              revenue_usd: sum
+              inn_code: count
+              cost_usd: sum
+              week_index: first
+            
+        - name: transformers.spend_sheets.check_nulls
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+              calendar_year: int64
+              week_start: 'datetime64[ns]'
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              channel_name: Affiliate
+              sub_channel_name: Affiliate
+              campaign_name: Affiliate
+              campaign_type: "N/A"
+              campaign_phase: "N/A"
+              channel_type: "N/A"
+
+    - name: Affiliate Q2 2025 to Q1 2026
+      reader: csv
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/auxillary/Affiliate/China-MMM-Q2-2025-Q1-2026.csv'  
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Publisher ID: publisher_id
+              Publisher Name: publisher_name
+              Inncode: inn_code
+              Sales: revenue_usd
+              Total Commission: cost_usd
+              Original Click Date: click_date
+              Booking Date: bk_date
+              Process Date: process_date
+              Property Brand: brand
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              process_date: 'datetime64[ns]'
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = process_date.dt.year"
+          
+        - name: transformers.spend_sheets.get_week_start
+          args:
+            date_col: process_date
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["week_start", "calendar_year"]
+            values: ["inn_code", "revenue_usd" ,"cost_usd","week_index"]
+            aggfunc:
+              revenue_usd: sum
+              inn_code: count
+              cost_usd: sum
+              week_index: first
+            
+        - name: transformers.spend_sheets.check_nulls
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+              calendar_year: int64
+              week_start: 'datetime64[ns]'
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              channel_name: Affiliate
+              sub_channel_name: Affiliate
+              campaign_name: Affiliate
+              campaign_type: "N/A"
+              campaign_phase: "N/A"
+              channel_type: "N/A"
+    
+    - name: Social Raw Data
+      reader: excel
+      #path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Social
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64 
+
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Campaign Year: campaign_year
+              Budget Year: calendar_year
+              "Campaign Type\n(UP/Middle)": funnel_type
+              "Campaign Type\n(Budget)": campaign_type
+              Campaign Phase: campaign_phase
+              Channel Type: channel_type
+              Channel: sub_channel_name
+              "Net Media Cost\n(RMB)": cost_lc
+              "Net Media Cost\n(USD)": cost_usd
+              Act Impression: impressions
+              Act Views: views
+              Channel Period: channel_period
+              Act Engagements: engagements
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              views:
+                "/": 0
+                "-": 0
+                "Supplementary": 0
+              impressions:
+                "/": 0
+                "-": 0
+                "Supplementary": 0
+              cost_lc:
+                "Bonus": 0
+                "-": 0
+                "Supplementary": 0
+              cost_usd:
+                "Bonus": 0
+                "-": 0
+                "Supplementary": 0
+              funnel_type:
+                "Middle Funnel": middle_funnel
+                "Up Funnel": upper_funnel
+
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              views: 0
+              impressions: 0
+              cost_lc: 0
+              cost_usd: 0
+              engagements: 0
+
+        # Sanitize metrics to numeric floats and normalize channel_period date ranges
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "cost_lc = pd.to_numeric(cost_lc.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "cost_usd = pd.to_numeric(cost_usd.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "impressions = pd.to_numeric(impressions.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "views = pd.to_numeric(views.astype(str).str.replace(',', ''), errors='coerce').fillna(0)"
+              - "channel_period = channel_period.astype(str).str.strip()"
+              - "channel_period = channel_period.str.replace('//', '/', regex=False)"
+              - "channel_period = channel_period.str.replace('.', '/', regex=False)"
+              - "channel_period = channel_period.where(channel_period.str.contains('-', na=False), channel_period + ' - ' + channel_period)"
+              - "_p1 = channel_period.str.split('-', expand=True)[0].str.strip()"
+              - "_p2 = channel_period.str.split('-', expand=True)[1].str.strip()"
+              - "_d1 = pd.to_datetime(_p1, format='mixed', errors='coerce')"
+              - "_d2 = pd.to_datetime(_p2, format='mixed', errors='coerce')"
+              - "channel_period = np.where(_d1 > _d2, _p2 + ' - ' + _p1, _p1 + ' - ' + _p2)"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              cost_lc: float
+              cost_usd: float
+              impressions: float
+              views: float
+              channel_period: string
+              week_index: int64
+
+        - name: transformers.spend_sheets.check_nulls
+
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_lc
+              - cost_usd
+              - impressions
+              - views
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              campaign_name: Social
+              channel_name: Social
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_impressions: impressions
+              avg_weekly_views: views
+              week_index_y: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2025"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Social_2023_min_year = calendar_year.min()"
+              - "Social_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Social_2023_min_year', 'Social_2025_max_year']
+
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Social Raw Data 2024
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Social
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+          
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64 
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              "Campaign Type\n(UP/Middle)": funnel_type
+              "Campaign Type\n(Budget)": campaign_type
+              Campaign Phase: campaign_phase
+              Channel Type: channel_type
+              Channel: sub_channel_name
+              "Net Media Cost\n(RMB)": cost_lc
+              "Net Media Cost\n(USD)": cost_usd
+              Act Impression: impressions
+              Act Views: views
+              Channel Period: channel_period
+              Act Engagements: engagements
+              WeekIndex: week_index
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              views: 0
+              impressions: 0
+              cost_lc: 0
+              cost_usd: 0
+    
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              views:
+                "/": 0
+              cost_lc:
+                "Bonus": 0
+              cost_usd:
+                "Bonus": 0
+              funnel_type:
+                "Middle Funnel": middle_funnel
+                "Up Funnel": upper_funnel
+
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_lc
+              - cost_usd
+              - impressions
+              - views
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              campaign_name: Social 2024
+              channel_name: Social
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_impressions: impressions
+              avg_weekly_views: views
+              week_index_y: week_index
+              campaign_name: campaign_name
+              channel_name: channel_name
+              funnel_type: funnel_type
+              campaign_type: campaign_type
+              campaign_phase: campaign_phase
+              channel_type: channel_type
+              sub_channel_name: sub_channel_name
+              engagements: engagements
+              channel_period: channel_period
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              calendar_year: 2024
+              campaign_year: 2024
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Social_2024_min_year = calendar_year.min()"
+              - "Social_2024_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Social_2024_min_year', 'Social_2024_max_year']
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64              
+                
+        - name: transformers.spend_sheets.check_nulls     
+
+    - name: Social Raw Data 2025
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: Social Raw Data 2025
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+          
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64 
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              "Campaign Type\n(UP/Middle)": funnel_type
+              "Campaign Type\n(Budget)": campaign_type
+              Campaign Phase: campaign_phase
+              Channel Type: channel_type
+              Channel: sub_channel_name
+              "Net Media Cost\n(RMB)": cost_lc
+              "Net Media Cost\n(USD)": cost_usd
+              Act Impression: impressions
+              Act Views: views
+              Channel Period: channel_period
+              Act Engagements: engagements
+              WeekIndex: week_index
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              views: 0
+              impressions: 0
+              cost_lc: 0
+              cost_usd: 0
+    
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              views:
+                "/": 0
+              cost_lc:
+                "Bonus": 0
+              cost_usd:
+                "Bonus": 0
+              funnel_type:
+                "Middle Funnel": middle_funnel
+                "Up Funnel": upper_funnel              
+
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_lc
+              - cost_usd
+              - impressions
+              - views
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              campaign_name: Social 2025
+              channel_name: Social
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_impressions: impressions
+              avg_weekly_views: views
+              week_index_y: week_index
+              campaign_name: campaign_name
+              channel_name: channel_name
+              funnel_type: funnel_type
+              campaign_type: campaign_type
+              campaign_phase: campaign_phase
+              channel_type: channel_type
+              sub_channel_name: sub_channel_name
+              engagements: engagements
+              channel_period: channel_period
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              calendar_year: 2025
+              campaign_year: 2025
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Social_2025_min_year = calendar_year.min()"
+              - "Social_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Social_2025_min_year', 'Social_2025_max_year']                
+                
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+              
+        - name: transformers.spend_sheets.check_nulls          
+    
+    - name: 2023 Fliggy 618 campaign
+      reader: excel
+      # path: ./raw_data/GCM MMM Data File_29_05_2025.xlsx
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: 2023 Fliggy 618 campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption /rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2023/05/24 - 2023/06/18'
+              redemption_period: '2023/05/25 - 2023/09/30'
+              cost_lc: 2036320
+              revenue_lc: 0
+    
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2023 
+              campaign_name: 2023 Fliggy 618 campaign 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"            
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Fliggy_618_campaign_2023_min_year = calendar_year.min()"
+              - "Fliggy_618_campaign_2023_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Fliggy_618_campaign_2023_min_year', 'Fliggy_618_campaign_2023_max_year'] 
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64      
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: 2023 Fliggy Double 11 campaign
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: 2023 Fliggy Double 11 campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2023/10/24 - 2023/11/11'
+              redemption_period: '2023/10/25 - 2024/03/31'
+              cost_lc: 4958457
+              revenue_lc: 0
+            
+    
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2023 
+              campaign_name: 2023 Fliggy Double 11 campaign 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+    
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Fliggy_Double_11_campaign_2023_min_year = calendar_year.min()"
+              - "Fliggy_Double_11_campaign_2023_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Fliggy_Double_11_campaign_2023_min_year', 'Fliggy_Double_11_campaign_2023_max_year']
+              
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64       
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: 2024 Fliggy Spring Campaign
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: 2024 Fliggy Spring Campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2024/02/27 - 2024/03/31'
+              redemption_period: '2024/02/28 - 2024/05/31'
+              cost_lc: 451173
+              revenue_lc: 0
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+    
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2024 
+              campaign_name: 2024 Fliggy Spring Campaign
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Fliggy_Spring_campaign_2024_min_year = calendar_year.min()"
+              - "Fliggy_Spring_campaign_2024_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Fliggy_Spring_campaign_2024_min_year', 'Fliggy_Spring_campaign_2024_max_year']
+              
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64     
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: 2024 Fliggy 618 campaign
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: 2024 Fliggy 618 campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2024/05/24 - 2024/06/18'
+              redemption_period: '2024/05/25 - 2024/09/30'
+              cost_lc: 1461592
+              revenue_lc: 0
+            
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0    
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+    
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2024 
+              campaign_name: 2024 Fliggy 618 campaign
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy               
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697  
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Fliggy_618_campaign_2024_min_year = calendar_year.min()"
+              - "Fliggy_618_campaign_2024_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Fliggy_618_campaign_2024_min_year', 'Fliggy_618_campaign_2024_max_year']   
+              
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64      
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: 2024 Fliggy Double 11 campaign
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: 2024 Fliggy Double 11 campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2024/10/24 - 2024/11/11'
+              redemption_period: '2024/10/25 - 2025/03/31'
+              cost_lc: 3705460
+              revenue_lc: 0
+    
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0
+
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+    
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2024
+              campaign_name: 2024 Fliggy Double 11 campaign
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Fliggy_Double_11_campaign_2024_min_year = calendar_year.min()"
+              - "Fliggy_Double_11_campaign_2024_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Fliggy_Double_11_campaign_2024_min_year', 'Fliggy_Double_11_campaign_2024_max_year']   
+
+              
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64     
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: 2025 Fliggy Spring Campaign
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20260519.xlsx'
+      sheet_name: 2025_Fliggy_Spring_Campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2025/02/24 - 2025/03/31'
+              redemption_period: '2025/02/25 - 2025/05/31'
+              cost_lc: 600000
+              revenue_lc: 0
+            
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+    
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2025
+              campaign_name: 2025 Fliggy Spring Campaign 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+                
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index           
+                
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697 
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Fliggy_Spring_campaign_2025_min_year = calendar_year.min()"
+              - "Fliggy_Spring_campaign_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Fliggy_Spring_campaign_2025_min_year', 'Fliggy_Spring_campaign_2025_max_year']   
+              
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+              
+        - name: transformers.spend_sheets.check_nulls
+    
+    - name: 2024 Douyin Flower Campaign
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File Latest 20250528.xlsx'
+      sheet_name: 2024 Douyin Flower Campaign
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2024/04/17 - 2024/05/04'
+              redemption_period: '2024/04/18 - 2024/06/30'
+              cost_lc: 768100
+              revenue_lc: 0
+            
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+    
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              calendar_year: 2024
+              campaign_name: 2024 Douyin Flower Campaign
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Douyin
+    
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc               
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+    
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "<= 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Douyin_Flower_campaign_2024_min_year = calendar_year.min()"
+              - "Douyin_Flower_campaign_2024_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Douyin_Flower_campaign_2024_min_year', 'Douyin_Flower_campaign_2024_max_year']   
+              
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+          
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Meituan OTA 2025
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20260519.xlsx'
+      sheet_name: Meituan_OTA_H12025
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "meituan_min_year = CalendarYear.astype(float).min()"
+              - "meituan_max_year = CalendarYear.astype(float).max()"
+              - "meituan_min_week = WeekIndex.astype(float).min()"
+              - "meituan_max_week = WeekIndex.astype(float).max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying Meituan RAW data boundaries"
+            inspect_cols: 
+              - 'meituan_min_year'
+              - 'meituan_max_year'
+              - 'meituan_min_week'
+              - 'meituan_max_week'
+
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Impressions: impressions
+              Cost(USD): cost_usd
+              Clicks: clicks
+              Revenue(USD): revenue_usd
+              Reservation: reservations
+              Room_Nights: room_nights
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              revenue_usd: 0
+              room_nights: 0
+              clicks: 0
+              cost_usd: 0
+              impressions: 0
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              room_nights: int64
+              calendar_year: int64
+              week_index: int64
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              channel_name: Meituan
+                
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              cost_usd:
+                "Supplementary": 0
+                "-": 0
+              impressions:
+                "Supplementary": 0
+                "-": 0
+              clicks:
+                "Supplementary": 0
+                "-": 0
+          
+        - name: transformers.spend_sheets.check_nulls
+          
+
+    # [WAVE 2: replaced by 'Fliggy travelads W2' below]
+#    - name: Fliggy travelads 2025 V2
+#      reader: excel
+#      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20260519.xlsx'
+#      sheet_name: Fliggy_travelads_H12025
+#      target_table: fact_spend
+#      transformers:
+#        - name: transformers.spend_sheets.print_cols
+
+#        - name: transformers.spend_sheets.evaluate_expressions
+#          args:
+#            expressions:
+#              - "fliggy_travelads_2025_v2_min_year = CalendarYear.astype(float).min()"
+#              - "fliggy_travelads_2025_v2_max_year = CalendarYear.astype(float).max()"
+#              - "fliggy_travelads_2025_v2_min_week = WeekIndex.astype(float).min()"
+#              - "fliggy_travelads_2025_v2_max_week = WeekIndex.astype(float).max()"
+
+#        - name: transformers.spend_sheets.print_cols
+#          args:
+#            reason: "[METRIC CHECK] Verifying Meituan RAW data boundaries"
+#            inspect_cols: 
+#              - 'fliggy_travelads_2025_v2_min_year'
+#              - 'fliggy_travelads_2025_v2_max_year'
+#              - 'fliggy_travelads_2025_v2_min_week'
+#              - 'fliggy_travelads_2025_v2_max_week'
+                
+#        - name: transformers.spend_sheets.map_columns
+#          args:
+#            mappings:
+#              By Channel: sub_channel_name
+#              Cost （USD): cost_usd
+#              Visits: visits
+#              Revenue (USD): revenue_usd
+#              Reservations: reservations
+#              Room Nights: room_nights
+#              CalendarYear: calendar_year
+#              MnthName: calendar_month
+#              WeekIndex: week_index
+
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              room_nights: int64
+#              calendar_year: int64
+#              week_index: int64
+
+#        - name: transformers.spend_sheets.convert_dtypes_by_schema
+#          args:
+#            target_table: fact_spend                
+    
+#        - name: transformers.spend_sheets.add_columns
+#          args:
+#            kvpair:
+#              funnel_type: lower_funnel  
+#              channel_name: Ecommerce Media
+#              campaign_name: Fliggy travelads 2025              
+                
+#        - name: transformers.spend_sheets.check_nulls
+
+    - name: Social Raw Data 2025 - 2026 V2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20260519.xlsx'
+      sheet_name: Social_Raw_Data_H12025
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64 
+
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Campaign Year: campaign_year
+              Budget Year: calendar_year
+              "Campaign Type\n(UP/Middle)": funnel_type
+              "Campaign Type\n(Budget)": campaign_type
+              Campaign Phase: campaign_phase
+              Channel Type: channel_type
+              Channel: sub_channel_name
+              "Net Media Cost\n(RMB)": cost_lc
+              "Net Media Cost\n(USD)": cost_usd
+              "Act Impression": impressions
+              "Act Views": views                 
+              "Act Engagements": engagements     
+              Channel Period: channel_period
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              clicks: null
+
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              impressions: 0
+              views: 0                                                   
+              engagements: 0                    
+              clicks: 0
+
+        - name: transformers.spend_sheets.check_nulls
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              cost_usd:
+                "Supplementary": 0
+                "-": 0
+              cost_lc:
+                "Supplementary": 0
+                "-": 0
+              views:                                                    
+                "Supplementary": 0
+                "-": 0
+              funnel_type:
+                "Middle Funnel": middle_funnel
+                "Up Funnel": upper_funnel                
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index_col: int64 
+
+        - name: transformers.spend_sheets.fill_channel_period_from_weekindex
+          args:
+            period_col: channel_period
+            week_index_col: week_index
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+              channel_period: string  
+
+        - name: transformers.spend_sheets.check_nulls
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              cost_lc: float
+
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_lc
+              - cost_usd
+              - impressions
+              - views                                                    
+              - engagements                     
+              - clicks
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              campaign_name: Social 2025 
+              channel_name: Social
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index_y: int64 
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_impressions: impressions
+              avg_weekly_views: views            
+              avg_weekly_engagements: engagements 
+              avg_weekly_clicks: clicks         
+              week_index_y: week_index
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "SRD_min_year = calendar_year.min()"
+              - "SRD_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['SRD_min_year', 'SRD_max_year']
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+
+#    - name: B&E Raw Data 2025 - 2026
+#      reader: excel
+#      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20260519.xlsx'
+#      sheet_name: B&E_Raw_Data_25_&26
+#      target_table: fact_spend
+#      transformers:
+#        - name: transformers.spend_sheets.print_cols
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              WeekIndex: int64 
+    
+#        - name: transformers.spend_sheets.map_columns
+#          args:
+#            mappings:
+#              Campaign Year: campaign_year
+#              Budget Year: calendar_year
+#              "Campaign Type\n(UP/Middle)": funnel_type
+#              "Campaign Type\n(Budget)": campaign_type
+#              Campaign Phase: campaign_phase
+#              Channel Type: channel_type
+#              Channel: sub_channel_name
+#              "Net Media Cost\n(RMB)": cost_lc
+#              "Net Media Cost\n(USD)": cost_usd
+#              "Act Impression": impressions
+#              "Act Clicks\n(Exclude Engage)": clicks
+#              Channel Period: channel_period
+#              WeekIndex: week_index
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              week_index: int64  
+          
+#        - name: transformers.spend_sheets.check_nulls
+    
+#        - name: transformers.spend_sheets.replace_column_values
+#          args:
+#            mappings:
+#              cost_usd:
+#                "Supplementary": 0
+#                "-": 0
+#              cost_lc:
+#                "Supplementary": 0
+#                "-": 0
+#              clicks:
+#                "Supplementary": 0
+#                "-": 0
+#              funnel_type:
+#                "Middle Funnel": middle_funnel
+#                "Up Funnel": upper_funnel                                
+    
+#        - name: transformers.spend_sheets.fill_nulls
+#          args:
+#            kvpair:
+#              clicks: 0
+#              impressions: 0
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              week_index_col: int64 
+    
+#        - name: transformers.spend_sheets.fill_channel_period_from_weekindex
+#          args:
+#            period_col: channel_period
+#            week_index_col: week_index
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              week_index: int64  
+#              channel_period: string  
+    
+#        - name: transformers.spend_sheets.check_nulls
+    
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              calendar_year: int64
+#              cost_lc: float
+#              cost_usd: float
+#              impressions: float
+#              clicks: float
+
+#        - name: transformers.spend_sheets.evaluate_expressions
+#          args:
+#            expressions:
+#              - "channel_period = channel_period.str.replace('//', '/', regex=False)"
+#              - "channel_period = channel_period.where(channel_period.str.contains('-', na=False), channel_period + ' - ' + channel_period)"
+#              - "_p1 = channel_period.str.split('-', expand=True)[0].str.strip()"
+#              - "_p2 = channel_period.str.split('-', expand=True)[1].str.strip()"
+#              - "_d1 = _p1.astype('datetime64[ns]')"
+#              - "_d2 = _p2.astype('datetime64[ns]')"
+#              - "channel_period = channel_period.where(_d1 <= _d2, _p2 + ' - ' + _p1)"
+
+#        - name: transformers.spend_sheets.filter_data
+#          args:
+#            calendar_year: "> 2024"
+    
+#        - name: transformers.spend_sheets.adjust_weekindex
+#          args:
+#            channel_period_col: channel_period 
+#            avg_metrics:
+#              - cost_lc
+#              - cost_usd
+#              - impressions
+#              - clicks
+    
+#        - name: transformers.spend_sheets.add_columns
+#          args:
+#            kvpair:
+#              campaign_name: B&E 
+#              channel_name: Brand_and_Enterprise_Marketing
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              week_index_y: int64 
+    
+#        - name: transformers.spend_sheets.map_columns_replace
+#          args:
+#            drop: True
+#            mapping:
+#              avg_weekly_cost_lc: cost_lc
+#              avg_weekly_cost_usd: cost_usd
+#              avg_weekly_impressions: impressions
+#              avg_weekly_clicks: clicks
+#              week_index_y: week_index
+    
+#        - name: transformers.spend_sheets.evaluate_expressions
+#          args:
+#            expressions:
+#              - "calendar_year = calendar_year.astype(int)"
+#              - "BE_min_year = calendar_year.min()"
+#              - "BE_max_year = calendar_year.max()"
+    
+#        - name: transformers.spend_sheets.print_cols
+#          args:
+#            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+#            inspect_cols: ['BE_min_year', 'BE_max_year']
+    
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              week_index: int64
+
+#    - name: Ecommerce Vouchers 2025 2026
+#      reader: excel
+#      path: "s3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20260519.xlsx"
+#      sheet_name: eCommerce_vouchers
+#      target_table: fact_spend
+#      transformers:
+#        - name: transformers.spend_sheets.print_cols
+    
+#        - name: transformers.spend_sheets.map_columns
+#          args:
+#            mappings:
+#              Product type: product_type
+#              Inncode: inn_code
+#              Product details: product_details
+#              GMV: gmv_lc
+#              Actual revenue: revenue_lc
+#              Redemption /rate: redemption_rate_per
+#              Marketing cost: cost_lc
+#              Campaign Period: channel_period
+#              Redemption Period: redemption_period
+#              Campaign Year: calendar_year
+#              Campaign Name: campaign_name
+    
+#        - name: transformers.spend_sheets.fill_nulls
+#          args:
+#            kvpair:
+#              channel_period: '2025/02/25 - 2025/03/31'
+#              redemption_period: '2025/02/25 - 2025/03/31'
+#              cost_lc: 0
+#              revenue_lc: 0
+#              gmv_lc: 0                      # 💡 Initialize missing GMV cells to 0
+
+#        - name: transformers.spend_sheets.replace_column_values
+#          args:
+#            mappings:
+#              revenue_lc:
+#                "Supplementary": 0
+#                "-": 0
+#              gmv_lc:                        # 💡 FIXED: Scrub text characters from GMV metric
+#                "Supplementary": 0
+#                "-": 0
+    
+#        - name: transformers.spend_sheets.drop_nas
+#          args:
+#            cols:
+#              - product_type
+
+#        # 💡 FIXED: Explicitly coerce values to floats before running pivot summations
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              revenue_lc: float
+#              gmv_lc: float
+
+#        - name: transformers.spend_sheets.add_columns
+#          args:
+#            kvpair:
+#              funnel_type: lower_funnel 
+#              channel_name: Ecommerce Campaign
+#              sub_channel_name: Fliggy
+
+#        - name: transformers.spend_sheets.pivot_with_custom_agg
+#          args:
+#            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+#            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+#            aggfunc:
+#              gmv_lc: sum
+#              revenue_lc: sum
+#              cost_lc: mean
+#              funnel_type: first
+    
+#        - name: transformers.spend_sheets.adjust_weekindex
+#          args:
+#            channel_period_col: channel_period 
+#            avg_metrics:
+#              - gmv_lc
+#              - revenue_lc
+#              - cost_lc
+
+#        - name: transformers.spend_sheets.map_columns_replace
+#          args:
+#            drop: True
+#            mapping:
+#              avg_weekly_gmv_lc: gmv_lc
+#              avg_weekly_cost_lc: cost_lc
+#              avg_weekly_revenue_lc: revenue_lc
+#              week_index_y: week_index
+#        - name: transformers.spend_sheets.currency_exchange
+#          args:
+#            cols: 
+#              cost_lc: cost_usd
+#              gmv_lc: gmv_usd
+#            exchange_rate: 7.0697
+
+#        - name: transformers.spend_sheets.evaluate_expressions
+#          args:
+#            expressions:
+#              - "calendar_year = calendar_year.astype(int)"
+                
+#        - name: transformers.spend_sheets.filter_data
+#          args:
+#            calendar_year: "> 2024"
+
+#        - name: transformers.spend_sheets.evaluate_expressions
+#          args:
+#            expressions:
+#              - "Ecommerce_campaign_2025_min_year = calendar_year.min()"
+#              - "Ecommerce_campaign_2025_max_year = calendar_year.max()"
+
+#        - name: transformers.spend_sheets.print_cols
+#          args:
+#            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+#            inspect_cols: ['Ecommerce_campaign_2025_min_year', 'Ecommerce_campaign_2025_max_year'] 
+
+#        - name: transformers.spend_sheets.convert_dtypes
+#          args:
+#            mapping:
+#              week_index: int64      
+#        - name: transformers.spend_sheets.check_nulls
+
+    # ===== WAVE 2 SOURCES (added 2026-12-21) - input file: GCM MMM Data File 20261221 Wave2.xlsx =====
+    # Replaces: Fliggy travelads 2025 V2, B&E Raw Data 2025 - 2026, Ecommerce Vouchers 2025 2026 (commented out above).
+    # Meituan, Social, Affiliate, Global OTA, macro: unchanged (no wave 2 data, keep wave 1 sources).
+
+    - name: Performance Raw Data W2
+      reader: excel
+      # path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File_29_05_2025.xlsx'
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Performance_Raw_Data_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              MnthName:
+                1: "January"
+                2: "February"
+                3: "March"
+                4: "April"
+                5: "May"
+                6: "June"
+                7: "July"
+                8: "August"
+                9: "September"
+                10: "October"
+                11: "November"
+                12: "December"
+        
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Impressions: impressions
+              Cost （USD): cost_usd
+              Visits: visits
+              Revenue: revenue_usd
+              Reservations: reservations
+              Room Nights: room_nights
+              BkDate: bk_date
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel
+              channel_name: Performance Marketing              
+          
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              visits: 0
+              impressions: 0
+              room_nights: 0
+              revenue_usd: 0
+              reservations: 0
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+              
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "performance_rd_min_year = calendar_year.min()"
+              - "performance_rd_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['performance_rd_min_year', 'performance_rd_max_year']
+              
+        - name: transformers.spend_sheets.check_nulls
+    
+
+    - name: Fliggy travelads W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Fliggy_travelads_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "fliggy_travelads_2025_v2_min_year = CalendarYear.astype(float).min()"
+              - "fliggy_travelads_2025_v2_max_year = CalendarYear.astype(float).max()"
+              - "fliggy_travelads_2025_v2_min_week = WeekIndex.astype(float).min()"
+              - "fliggy_travelads_2025_v2_max_week = WeekIndex.astype(float).max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying Meituan RAW data boundaries"
+            inspect_cols: 
+              - 'fliggy_travelads_2025_v2_min_year'
+              - 'fliggy_travelads_2025_v2_max_year'
+              - 'fliggy_travelads_2025_v2_min_week'
+              - 'fliggy_travelads_2025_v2_max_week'
+                
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Cost （USD): cost_usd
+              Visits: visits
+              Revenue (USD): revenue_usd
+              Reservations: reservations
+              Room Nights: room_nights
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              room_nights: int64
+              calendar_year: int64
+              week_index: int64
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend                
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel  
+              channel_name: Ecommerce Media
+              campaign_name: Fliggy travelads 2025-2026              
+                
+        - name: transformers.spend_sheets.check_nulls
+
+
+    - name: Fliggy Offsite Paid Media W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Fliggy_Offsite_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "fliggy_offsite_w2_min_year = CalendarYear.astype(float).min()"
+              - "fliggy_offsite_w2_max_year = CalendarYear.astype(float).max()"
+              - "fliggy_offsite_w2_min_week = WeekIndex.astype(float).min()"
+              - "fliggy_offsite_w2_max_week = WeekIndex.astype(float).max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying Meituan RAW data boundaries"
+            inspect_cols: 
+              - 'fliggy_offsite_w2_min_year'
+              - 'fliggy_offsite_w2_max_year'
+              - 'fliggy_offsite_w2_min_week'
+              - 'fliggy_offsite_w2_max_week'
+                
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              By Channel: sub_channel_name
+              Cost （USD): cost_usd
+              Visits: visits
+              Revenue (USD): revenue_usd
+              Reservations: reservations
+              Room Nights: room_nights
+              CalendarYear: calendar_year
+              MnthName: calendar_month
+              WeekIndex: week_index
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              room_nights: int64
+              calendar_year: int64
+              week_index: int64
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend                
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel  
+              channel_name: Ecommerce Media
+              campaign_name: Fliggy Offsite Paid Media 2026              
+                
+        - name: transformers.spend_sheets.check_nulls
+
+
+    - name: B&E Raw Data W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: B&E_Raw_Data_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              WeekIndex: int64 
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Campaign Year: campaign_year
+              Budget Year: calendar_year
+              "Campaign Type\n(UP/Middle)": funnel_type
+              "Campaign Type\n(Budget)": campaign_type
+              Campaign Phase: campaign_phase
+              Channel Type: channel_type
+              Channel: sub_channel_name
+              "Net Media Cost\n(RMB)": cost_lc
+              "Net Media Cost\n(USD)": cost_usd
+              "Act Impression": impressions
+              "Act Clicks\n(Exclude Engage)": clicks
+              Channel Period: channel_period
+              WeekIndex: week_index
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+          
+        - name: transformers.spend_sheets.check_nulls
+    
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              cost_usd:
+                "Supplementary": 0
+                "-": 0
+              cost_lc:
+                "Supplementary": 0
+                "-": 0
+              clicks:
+                "Supplementary": 0
+                "-": 0
+              funnel_type:
+                "Middle Funnel": middle_funnel
+                "Up Funnel": upper_funnel                                
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              clicks: 0
+              impressions: 0
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index_col: int64 
+    
+        - name: transformers.spend_sheets.fill_channel_period_from_weekindex
+          args:
+            period_col: channel_period
+            week_index_col: week_index
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64  
+              channel_period: string  
+    
+        - name: transformers.spend_sheets.check_nulls
+    
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              calendar_year: int64
+              cost_lc: float
+              cost_usd: float
+              impressions: float
+              clicks: float
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "channel_period = channel_period.str.replace('//', '/', regex=False)"
+              - "channel_period = channel_period.where(channel_period.str.contains('-', na=False), channel_period + ' - ' + channel_period)"
+              - "_p1 = channel_period.str.split('-', expand=True)[0].str.strip()"
+              - "_p2 = channel_period.str.split('-', expand=True)[1].str.strip()"
+              - "_d1 = _p1.astype('datetime64[ns]')"
+              - "_d2 = _p2.astype('datetime64[ns]')"
+              - "channel_period = channel_period.where(_d1 <= _d2, _p2 + ' - ' + _p1)"
+
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - cost_lc
+              - cost_usd
+              - impressions
+              - clicks
+    
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              campaign_name: B&E 
+              channel_name: Brand_and_Enterprise_Marketing
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index_y: int64 
+    
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_cost_usd: cost_usd
+              avg_weekly_impressions: impressions
+              avg_weekly_clicks: clicks
+              week_index_y: week_index
+    
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+              - "BE_min_year = calendar_year.min()"
+              - "BE_max_year = calendar_year.max()"
+    
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['BE_min_year', 'BE_max_year']
+    
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+
+
+    - name: Fliggy Camp 2025 W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Fliggy_Camp_2025_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+              Campaign Year: calendar_year
+              Campaign Name: campaign_name
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2025/02/25 - 2025/03/31'
+              redemption_period: '2025/02/25 - 2025/03/31'
+              cost_lc: 0
+              revenue_lc: 0
+              gmv_lc: 0                      # 💡 Initialize missing GMV cells to 0
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "Supplementary": 0
+                "-": 0
+              gmv_lc:                        # 💡 FIXED: Scrub text characters from GMV metric
+                "Supplementary": 0
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+
+        # 💡 FIXED: Explicitly coerce values to floats before running pivot summations
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              revenue_lc: float
+              gmv_lc: float
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Ecommerce_campaign_2025_min_year = calendar_year.min()"
+              - "Ecommerce_campaign_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Ecommerce_campaign_2025_min_year', 'Ecommerce_campaign_2025_max_year'] 
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64      
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Douyin Camp 2025 W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Douyin_Camp_2025_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+              Campaign Year: calendar_year
+              Campaign Name: campaign_name
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2025/02/25 - 2025/03/31'
+              redemption_period: '2025/02/25 - 2025/03/31'
+              cost_lc: 0
+              revenue_lc: 0
+              gmv_lc: 0                      # 💡 Initialize missing GMV cells to 0
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "Supplementary": 0
+                "-": 0
+              gmv_lc:                        # 💡 FIXED: Scrub text characters from GMV metric
+                "Supplementary": 0
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+
+        # 💡 FIXED: Explicitly coerce values to floats before running pivot summations
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              revenue_lc: float
+              gmv_lc: float
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Douyin
+
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0697
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Ecommerce_campaign_2025_min_year = calendar_year.min()"
+              - "Ecommerce_campaign_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Ecommerce_campaign_2025_min_year', 'Ecommerce_campaign_2025_max_year'] 
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64      
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Fliggy Camp 2026 W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Fliggy_Camp_2026_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+              Campaign Year: calendar_year
+              Campaign Name: campaign_name
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2025/02/25 - 2025/03/31'
+              redemption_period: '2025/02/25 - 2025/03/31'
+              cost_lc: 0
+              revenue_lc: 0
+              gmv_lc: 0                      # 💡 Initialize missing GMV cells to 0
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "Supplementary": 0
+                "-": 0
+              gmv_lc:                        # 💡 FIXED: Scrub text characters from GMV metric
+                "Supplementary": 0
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+
+        # 💡 FIXED: Explicitly coerce values to floats before running pivot summations
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              revenue_lc: float
+              gmv_lc: float
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Fliggy
+
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0118
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Ecommerce_campaign_2025_min_year = calendar_year.min()"
+              - "Ecommerce_campaign_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Ecommerce_campaign_2025_min_year', 'Ecommerce_campaign_2025_max_year'] 
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64      
+        - name: transformers.spend_sheets.check_nulls
+
+    - name: Douyin Camp 2026 W2
+      reader: excel
+      path: 's3://cde-pci-train/citizen_data/cm_ds_files/data_sources/mmm/mmm_china/media/main/GCM MMM Data File 20261221 Wave2.xlsx'
+      sheet_name: Douyin_Camp_2026_W2
+      target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+    
+        - name: transformers.spend_sheets.map_columns
+          args:
+            mappings:
+              Product type: product_type
+              Inncode: inn_code
+              Product details: product_details
+              GMV: gmv_lc
+              Actual revenue: revenue_lc
+              Redemption rate: redemption_rate_per
+              Marketing cost: cost_lc
+              Campaign Period: channel_period
+              Redemption Period: redemption_period
+              Campaign Year: calendar_year
+              Campaign Name: campaign_name
+    
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              channel_period: '2025/02/25 - 2025/03/31'
+              redemption_period: '2025/02/25 - 2025/03/31'
+              cost_lc: 0
+              revenue_lc: 0
+              gmv_lc: 0                      # 💡 Initialize missing GMV cells to 0
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              revenue_lc:
+                "Supplementary": 0
+                "-": 0
+              gmv_lc:                        # 💡 FIXED: Scrub text characters from GMV metric
+                "Supplementary": 0
+                "-": 0
+    
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols:
+              - product_type
+
+        # 💡 FIXED: Explicitly coerce values to floats before running pivot summations
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              revenue_lc: float
+              gmv_lc: float
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: lower_funnel 
+              channel_name: Ecommerce Campaign
+              sub_channel_name: Douyin
+
+        - name: transformers.spend_sheets.pivot_with_custom_agg
+          args:
+            index: ["campaign_name","channel_name","sub_channel_name","calendar_year","channel_period"]
+            values: ["gmv_lc", "revenue_lc" ,"cost_lc","funnel_type"]
+            aggfunc:
+              gmv_lc: sum
+              revenue_lc: sum
+              cost_lc: mean
+              funnel_type: first
+    
+        - name: transformers.spend_sheets.adjust_weekindex
+          args:
+            channel_period_col: channel_period 
+            avg_metrics:
+              - gmv_lc
+              - revenue_lc
+              - cost_lc
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: True
+            mapping:
+              avg_weekly_gmv_lc: gmv_lc
+              avg_weekly_cost_lc: cost_lc
+              avg_weekly_revenue_lc: revenue_lc
+              week_index_y: week_index
+        - name: transformers.spend_sheets.currency_exchange
+          args:
+            cols: 
+              cost_lc: cost_usd
+              gmv_lc: gmv_usd
+            exchange_rate: 7.0118
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "calendar_year = calendar_year.astype(int)"
+                
+        - name: transformers.spend_sheets.filter_data
+          args:
+            calendar_year: "> 2024"
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "Ecommerce_campaign_2025_min_year = calendar_year.min()"
+              - "Ecommerce_campaign_2025_max_year = calendar_year.max()"
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[METRIC CHECK] Verifying performance raw date boundaries"
+            inspect_cols: ['Ecommerce_campaign_2025_min_year', 'Ecommerce_campaign_2025_max_year'] 
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64      
+        - name: transformers.spend_sheets.check_nulls
+
+  dimensions:
+    - target_table: dim_holidays
+      source_table: ""
+      transformers:         
+        - name: transformers.dim_extractors.create_holiday_table_from_defs
+          args:
+            years: [2022, 2023, 2024, 2025, 2026]
+            geo_key: 1
+            holidays:
+              - { month: 5, start_day: 1, end_day: 5, impact: 1, desc: "Labor Day" }
+              - { month: 10, start_day: 1, end_day: 7, impact: 1, desc: "National Day" }
+              - { years: 2022, month: 1, start_day: 31, end_day: 31, impact: 1, desc: "Lunar New Year" }
+              - { years: 2022, month: 2, start_day: 1, end_day: 6, impact: 1, desc: "Lunar New Year"}
+              - { years: 2023, month: 1, start_day: 21, end_day: 27, impact: 1, desc: "Lunar New Year" }
+              - { years: 2024, month: 2, start_day: 10, end_day: 17, impact: 1, desc: "Lunar New Year" }
+              - { years: 2025, month: 1, start_day: 28, end_day: 31, impact: 1, desc: "Lunar New Year" }
+              - { years: 2025, month: 2, start_day: 1, end_day: 3, impact: 1, desc: "Lunar New Year" }
+              - { years: 2026, month: 2, start_day: 17, end_day: 28, impact: 1, desc: "Lunar New Year" }
+              - { years: 2026, month: 3, start_day: 1, end_day: 3, impact: 1, desc: "Lunar New Year" }
+              - { years: 2022, month: 9, start_day: 10, end_day: 12, impact: 1, desc: "Mid-Autumn Festival" }
+              - { years: 2023, month: 9, start_day: 29, end_day: 30, impact: 1, desc: "Mid-Autumn Festival" }
+              - { years: 2024, month: 9, start_day: 15, end_day: 17, impact: 1, desc: "Mid-Autumn Festival" }
+              - { years: 2025, month: 10, start_day: 6, end_day: 8, impact: 1, desc: "Mid-Autumn Festival" }
+              - { years: 2026, month: 9, start_day: 25, end_day: 27, impact: 1, desc: "Mid-Autumn Festival" }
+              - { years: 2022, month: 6, start_day: 3, end_day: 5, impact: 1, desc: "Dragon Boat Festival" }
+              - { years: 2023, month: 6, start_day: 22, end_day: 24, impact: 1, desc: "Dragon Boat Festival" }
+              - { years: 2024, month: 6, start_day: 8, end_day: 10, impact: 1, desc: "Dragon Boat Festival" }
+              - { years: 2025, month: 5, start_day: 31, end_day: 31, impact: 1, desc: "Dragon Boat Festival" }
+              - { years: 2025, month: 6, start_day: 1, end_day: 2, impact: 1, desc: "Dragon Boat Festival" }
+              - { years: 2026, month: 6, start_day: 19, end_day: 21, impact: 1, desc: "Dragon Boat Festival" }
+              - { years: 2022, month: 4, start_day: 3, end_day: 5, impact: 1, desc: "Qingming Festival" }
+              - { years: 2023, month: 4, start_day: 5, end_day: 5, impact: 1, desc: "Qingming Festival" }
+              - { years: 2024, month: 4, start_day: 4, end_day: 6, impact: 1, desc: "Qingming Festival" }
+              - { years: 2025, month: 4, start_day: 4, end_day: 6, impact: 1, desc: "Qingming Festival" }
+              - { years: 2026, month: 4, start_day: 4, end_day: 6, impact: 1, desc: "Qingming Festival" }
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: dim_holidays
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping: 
+              week_index: int64
+
+        - name: transformers.spend_sheets.drop_duplicates
+          args:
+            subset: ['date', 'geo_key']
+            keep: first
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: ['date', 'geo_key', 'week_start', 'week_index', 'quarter', 'impact', 'year', 'month', 'description']
+            mode: keep
+
+        - name: transformers.spend_sheets.check_nulls
+
+    - target_table: dim_time
+      source_table: ""
+      transformers:    
+        - name: transformers.dim_extractors.generate_dim_time_weekly
+          args:
+            start_year: 2020
+            end_year: 2040
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping: 
+              week_index: int64
+              calendar_year: int64
+              calendar_month: int64
+              date: datetime64[ns]
+              time_period: string
+                  
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: dim_time
+        - name: transformers.spend_sheets.check_nulls
+
+    - target_table: dim_geo
+      source_table: fact_spend
+      transformers:
+        - name: transformers.dim_extractors.extract_dimgeo
+          args:
+            data:
+              geo_key: [1]
+              country_code: [CHN]
+              country_name: [China]
+              destination_key: [3]
+              destination_name: ['Global']
+              region_key: [1]
+              region_name: ['China']
+              state: ['']
+              city: ['']
+              local_currency: ['']
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: dim_geo
+        - name: transformers.spend_sheets.check_nulls
+
+    - target_table: dim_indicator
+      source_table: [fact_macro]
+      transformers:
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "indicator_name = indicator_name.str.strip()"
+
+        - name: transformers.dim_extractors.extract_unique_dimension
+          args:
+            columns: ['geo_key', 'indicator_name', 'indicator_code', 'units', 'scale', 'measurement', 'source_details', 'contact_email', 'additional_source_details']
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              description: "N/A"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              indicator_code: string
+              indicator_name: string
+              source_details: string
+              additional_source_details: string
+              contact_email: string
+
+        - name: transformers.dim_extractors.extract_dimindicator
+
+        - name: transformers.spend_sheets.log_indicator_key
+          args:
+            target_code: 'SP.POP.1564.TOT'
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: dim_indicator
+        - name: transformers.spend_sheets.check_nulls
+
+    - target_table: dim_channel
+      source_table: [fact_spend, fact_global_ota_spend]
+      transformers:
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              channel_name: string
+              sub_channel_name: string
+              channel_type: string
+              funnel_type: string
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              sub_channel_name:
+                "小红书": "Little Red Book"
+                "抖音": "Douyin"
+                "微博": "Weibo"
+                "微信视频号": "WeChat Channels"
+                "微信": "WeChat"
+                "哔哩哔哩": "Bilibili"
+                "B站": "Bilibili"
+                "知乎": "Zhihu"
+                "Netease\xa0Cloud Music\u200b": "Netease Cloud Music"
+                "QQ Music\u200b": "QQ Music"
+                "Sharp OTT\u200b": "Sharp OTT"
+                "Little Red Book": "Little Red Book"
+                "Douyin": "Douyin"
+                "Weibo": "Weibo"
+                "WeChat Channels": "WeChat Channels"
+                "WeChat": "WeChat"
+                "Bilibili": "Bilibili"
+                "Zhihu": "Zhihu"
+                "Netease Cloud Music": "Netease Cloud Music"
+                "QQ Music": "QQ Music"
+                "Sharp OTT": "Sharp OTT"
+
+        # Generates channel_key, platform, description, kpi, etc.
+        - name: transformers.dim_extractors.extract_dimchannel_v2
+          args:
+            geo_key: 1
+            region_key: 1
+            region_name: "China"
+            destination_key: 3
+            destination_name: "Global"
+            brand_cd: "GEB"
+            brand_name: "Global Enterprise Brand"
+            ref_path: "s3://cde-pci-train/citizen_data/transient/advanced_analytics/MMM_ETL/reference/dim_channel_ref.csv"
+
+        # Deduplicates unique channel combinations
+        - name: transformers.spend_sheets.drop_duplicates
+          args:
+            subset: ['channel_name', 'sub_channel_name', 'funnel_type', 'geo_key', 'destination_key', 'region_key']
+            keep: 'first'
+
+
+        # Selects target columns
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            mode: keep
+            columns: [
+              'channel_name',
+              'sub_channel_name',
+              'channel_type',
+              'funnel_type',
+              'channel_key',
+              'platform',
+              'description',
+              'kpi',
+              'geo_key',
+              'region_key',
+              'destination_key',
+              'brand_cd',
+              'brand_name'
+            ]
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: dim_channel
+
+        - name: transformers.spend_sheets.check_nulls
+
+    - target_table: dim_campaign
+      source_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              campaign_name: string
+
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              campaign_name: "Standard"
+              campaign_type: "N/A"
+              campaign_phase: "N/A"
+
+        - name: transformers.dim_extractors.extract_dimcampaign
+          args:
+            geo_key: 1
+            region_key: 1
+            destination_key: 3
+            objective: "N/A"
+            ref_path: "s3://cde-pci-train/citizen_data/transient/advanced_analytics/MMM_ETL/reference/dim_campaign_ref.csv"
+
+        - name: transformers.spend_sheets.drop_duplicates
+          args:
+            subset: ['campaign_name', 'campaign_type', 'campaign_phase', 'destination_key', 'geo_key', 'region_key']
+            keep: 'first'
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            mode: keep
+            columns: [
+              'campaign_name',
+              'campaign_type',
+              'campaign_phase',
+              'campaign_key',
+              'objective',
+              'geo_key',
+              'region_key',
+              'destination_key'
+            ]
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: dim_campaign
+
+        - name: transformers.spend_sheets.check_nulls
+
+  fact_postprocessors:
+
+    - target_table: fact_transient_rev_ratio
+      transformers:
+        - name: transformers.spend_sheets.add_run_date
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              china_rev_ratio: float
+              us_rev_ratio: float
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: ['week_index', 'week_start', 'china_rev_ratio', 'us_rev_ratio', 'run_date']
+            mode: keep
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_transient_rev_ratio
+
+        - name: transformers.spend_sheets.check_dtypes
+        - name: transformers.spend_sheets.check_nulls
+
+    - target_table: fact_macro
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "Starting fact_macro post-processing"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              geo_key: int64
+              calendar_year: int64
+
+        - name: transformers.spend_sheets.log_indicator_key_v2
+          args:
+            target_code: "SP.POP.1564.TOT"
+            target_year: 2027
+            target_period: "Q4"
+            target_scale: "Millions"
+            stage: "PRE"
+
+        - name: transformers.dim_extractors.replace_keys_from_dimension
+          args:
+            dim_table: dim_indicator
+            join_cols: ['geo_key', 'indicator_name', 'indicator_code', 'units', 'scale', 'measurement']
+            dim_id_col: indicator_key
+            fact_fk_col: indicator_key
+            exclude_cols: ['indicator_name', 'indicator_code', 'units', 'scale', 'measurement']
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              time_period:
+                "ANNUAL": "Annual"
+
+        - name: transformers.spend_sheets.merge_dfs
+          args:
+            right_df_name: dim_time
+            join_cols: ["calendar_year", "time_period"]
+            how: inner
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: False
+            mapping:
+              time_period_x: time_period
+
+        - name: transformers.spend_sheets.add_columns_from_existing
+          args:
+            mapping:
+              date: week_start
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: ["calendar_month", "date", "time_period_y"]
+            mode: "drop"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_start: datetime64[ns]
+              week_index: int64
+              calendar_year: int64
+              time_period: string
+
+        - name: transformers.dim_extractors.allocate_metric_value
+          args:
+            group_cols: ['indicator_key', 'calendar_year', 'time_period']
+            value_col: 'value'
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              geo_key: 1
+
+        - name: transformers.dim_extractors.add_constant_column
+          args:
+            description: "No description available"
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: ['indicator_key', 'value', 'geo_key', 'week_start', 'week_index', 'time_period', 'calendar_year', 'source_details', 'additional_source_details', 'contact_email']
+            mode: "keep"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              calendar_year: int64
+              time_period: string
+              value: float64
+              geo_key: int64
+              indicator_key: int64
+              week_index: int64
+              source_details: string
+              additional_source_details: string
+              contact_email: string
+
+        - name: transformers.spend_sheets.add_run_date
+
+        - name: transformers.spend_sheets.log_indicator_key_v2
+          args:
+            target_code: "SP.POP.1564.TOT"
+            target_year: 2027
+            target_period: "Q4"
+            target_scale: "Millions"
+            stage: "POST"
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_macro
+
+    - target_table: fact_global_ota_spend
+      transformers:
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: False
+            mapping:
+              week_start: date
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              date: datetime64[ns]
+              week_index: int64
+
+        - name: transformers.dim_extractors.replace_keys_from_dimension
+          args:
+            dim_table: dim_channel
+            join_cols: [channel_name, sub_channel_name, funnel_type]
+            dim_id_col: channel_key
+            fact_fk_col: channel_key
+            exclude_cols: []
+
+        - name: transformers.dim_extractors.replace_keys_from_dimension
+          args:
+            dim_table: dim_time
+            join_cols: ['week_index']
+            dim_id_col: week_index
+            fact_fk_col: week_index
+            exclude_cols: ['calendar_year', 'calendar_month']
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "date = date - ((date.dt.weekday + 1) % 7).astype('timedelta64[D]')"
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              funnel_type: "lower_funnel"
+
+        - name: transformers.spend_sheets.add_run_date
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_global_ota_spend
+
+        - name: transformers.spend_sheets.check_dtypes
+        - name: transformers.spend_sheets.check_nulls
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: [
+              'run_date',
+              'week_index',
+              'date',
+              'funnel_type',
+              'channel_key',
+              'clicks',
+              'cost_usd'
+            ]
+            mode: keep
+
+    - target_table: fact_spend
+      transformers:
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[PIPELINE EXECUTION] CHECKPOINT 1: Staging array entry count."
+            inspect_cols: ['week_index', 'channel_name', 'sub_channel_name', 'funnel_type', 'date']
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            columns: [week_start, campaign_key, channel_key, funnel_type]
+            mode: drop
+
+        - name: transformers.spend_sheets.drop_nas
+          args:
+            cols: ['week_index']
+
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              campaign_name: "Standard"
+              campaign_type: "N/A"
+              campaign_phase: "N/A"
+
+        - name: transformers.dim_extractors.replace_keys_from_dimension
+          args:
+            dim_table: dim_campaign
+            join_cols: [campaign_name, campaign_type, campaign_phase]
+            dim_id_col: campaign_key
+            fact_fk_col: campaign_key
+            exclude_cols: []
+
+        - name: transformers.spend_sheets.merge_dfs
+          args:
+            right_df_name: dim_channel
+            join_cols: [channel_name, sub_channel_name]
+            how: left
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[TRACKING LOG] PASSTHROUGH A: Channel & Funnel Type Natively Populated"
+            inspect_cols: ['channel_key', 'funnel_type', 'week_index']
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+
+        - name: transformers.spend_sheets.merge_dfs
+          args:
+            right_df_name: dim_time
+            join_cols: ['week_index']
+            how: left
+
+        - name: transformers.spend_sheets.map_columns_replace
+          args:
+            drop: False
+            mapping:
+              date_y: date
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              week_index: int64
+              date: 'datetime64[ns]'
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[TRACKING LOG] PASSTHROUGH B: Calendar Joining Validation"
+            inspect_cols: ['week_index', 'date']
+
+        - name: transformers.spend_sheets.evaluate_expressions
+          args:
+            expressions:
+              - "date = date - ((date.dt.weekday + 1) % 7).astype('timedelta64[D]')"
+
+        - name: transformers.spend_sheets.add_columns
+          args:
+            kvpair:
+              geo_key: 1
+              region_key: 1
+              destination_key: 3
+              brand_cd: "GEB"
+              email_sent: null
+              grps: null
+              reach: null
+              frequency: null
+
+        - name: transformers.spend_sheets.fill_nulls
+          args:
+            kvpair:
+              funnel_type: "lower_funnel"
+
+        - name: transformers.spend_sheets.convert_dtypes
+          args:
+            mapping:
+              campaign_key: int64
+              channel_key: int64
+              week_index: int64
+              geo_key: int64
+              room_nights: int64
+              reach: int64
+              cost_usd: float64
+              cost_lc: float64
+              revenue_usd: float64
+              revenue_lc: float64
+              gmv_usd: float64
+              gmv_lc: float64
+              impressions: float64
+              visits: float64
+              clicks: float64
+              views: float64
+              engagements: float64
+              reservations: float64
+              roas: float64
+              grps: float64
+              frequency: float64
+              date: 'datetime64[ns]'
+              bk_date: 'datetime64[ns]'
+              funnel_type: string
+
+        - name: transformers.spend_sheets.add_run_date
+
+        - name: transformers.spend_sheets.convert_dtypes_by_schema
+          args:
+            target_table: fact_spend
+
+        - name: transformers.spend_sheets.replace_column_values
+          args:
+            mappings:
+              funnel_type:
+                "": "lower_funnel"
+
+        - name: transformers.spend_sheets.check_dtypes
+        - name: transformers.spend_sheets.check_nulls
+
+        - name: transformers.spend_sheets.filter_columns
+          args:
+            mode: keep
+            columns: [
+              'week_index',
+              'date',
+              'funnel_type',
+              'bk_date',
+              'campaign_key',
+              'channel_key',
+              'geo_key',
+              'region_key',
+              'destination_key',
+              'brand_cd',
+              'cost_usd',
+              'cost_lc',
+              'revenue_usd',
+              'revenue_lc',
+              'gmv_usd',
+              'gmv_lc',
+              'impressions',
+              'visits',
+              'clicks',
+              'views',
+              'email_sent',
+              'engagements',
+              'reservations',
+              'room_nights',
+              'roas',
+              'grps',
+              'reach',
+              'frequency',
+              'run_date'
+            ]
+
+        - name: transformers.spend_sheets.print_cols
+          args:
+            reason: "[TRACKING LOG] PASSTHROUGH D: Output Array Final Validation snapshot."
+            inspect_cols: ['date', 'channel_key', 'funnel_type']
+              
+process_load_data:
+  module_class_name: job_framework.process.Load_data    
+  load_to_s3: True
+  exclude_tables_for_s3: ['dim_time']
+  include_tables_for_s3: ['fact_spend',  'dim_channel','fact_macro','dim_indicator'] #  'fact_transient_rev_ratio'
+  load_to_redshift: True
+  table_name_prefix: "C360_SANDBOX.pt_mmm"
+  exclude_tables_for_redshift: ['dim_time'] 
+  include_tables_for_redshift: ['fact_spend',  'dim_channel','fact_macro','dim_indicator']#  'fact_transient_rev_ratio'
+  drop_table: False 
+  deletion_conditions: 
+    # pt_mmm_fact_transient_rev_ratio: "geo_key IN (1)"    
+    pt_mmm_fact_spend: "geo_key IN (1)"
+    pt_mmm_dim_channel: "geo_key IN (1)"    
+    pt_mmm_fact_macro: "geo_key IN (1)" 
+    pt_mmm_dim_indicator: "geo_key IN (1)"
